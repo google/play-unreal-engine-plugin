@@ -26,4 +26,23 @@
         <copyDir src="$S(AbsPluginDir)/../ThirdParty/play-core-native-sdk/tracking"
                  dst="$S(BuildDir)/gradle/AFSProject/app/tracking" />
     </resourceCopies>
+    <buildGradleAdditions>
+            <insert>
+                android {
+                    buildTypes {
+                        release {
+                            proguardFile "proguard/common.pgcfg"
+                            proguardFile "proguard/gms_task.pgcfg"
+                        }
+                    }
+                }
+            </insert>
+            <insert>
+                <![CDATA[
+                    dependencies {
+                        implementation fileTree(dir: 'tracking', include: ['*.jar'])
+                    }
+                ]]>
+            </insert>
+    </buildGradleAdditions>
 </root>

@@ -20,7 +20,7 @@ public class PlayIntegrity : ModuleRules
 {
 	public PlayIntegrity(ReadOnlyTargetRules Target) : base(Target)
 	{
-		CppStandard = CppStandardVersion.Cpp17;
+		CppStandard = CppStandardVersion.Default;
 
 		PublicIncludePathModuleNames.AddRange(
 			new string[] { "Launch" }

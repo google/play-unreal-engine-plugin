@@ -67,10 +67,11 @@ enum IntegrityErrorCode {
   /// Something is wrong (possibly an attack). Non-actionable.
   INTEGRITY_APP_UID_MISMATCH = -7,
 
-  /// The calling app is making too many requests to the API and hence is
-  /// throttled.
+  /// The calling app has made too many requests to the API and has been
+  /// throttled, or your app has exceeded its daily request quota.
   ///
-  /// Retry with an exponential backoff.
+  /// Retry with an exponential backoff. Request an increase to your daily
+  /// request quota if you're at your daily request limit.
   INTEGRITY_TOO_MANY_REQUESTS = -8,
 
   /// Binding to the service in the Play Store has failed. This can be due to
@@ -188,10 +189,11 @@ enum StandardIntegrityErrorCode {
   /// Something is wrong (possibly an attack). Non-actionable.
   STANDARD_INTEGRITY_APP_UID_MISMATCH = -7,
 
-  /// The calling app is making too many requests to the API and hence is
-  /// throttled.
+  /// The calling app has made too many requests to the API and has been
+  /// throttled, or your app has exceeded its daily request quota.
   ///
-  /// Retry with an exponential backoff.
+  /// Retry with an exponential backoff. Request an increase to your daily
+  /// request quota if you're at your daily request limit.
   STANDARD_INTEGRITY_TOO_MANY_REQUESTS = -8,
 
   /// Binding to the service in the Play Store has failed. This can be due to
@@ -309,6 +311,14 @@ typedef struct IntegrityTokenRequest_ IntegrityTokenRequest;
 /// response.
 typedef struct IntegrityTokenResponse_ IntegrityTokenResponse;
 
+/// An opaque struct used to provide information about an integrity dialog
+/// request.
+typedef struct IntegrityDialogRequest_ IntegrityDialogRequest;
+
+/// An opaque struct used to access information about an integrity dialog
+/// response.
+typedef struct IntegrityDialogResponse_ IntegrityDialogResponse;
+
 /// An opaque struct used to represent a prepare integrity token request.
 typedef struct PrepareIntegrityTokenRequest_ PrepareIntegrityTokenRequest;
 
@@ -320,6 +330,12 @@ typedef struct StandardIntegrityTokenRequest_ StandardIntegrityTokenRequest;
 
 /// An opaque struct used to represent a standard integrity token response.
 typedef struct StandardIntegrityToken_ StandardIntegrityToken;
+
+/// An opaque struct used to represent a standard integrity dialog request.
+typedef struct StandardIntegrityDialogRequest_ StandardIntegrityDialogRequest;
+
+/// An opaque struct used to represent a standard integrity dialog response.
+typedef struct StandardIntegrityDialogResponse_ StandardIntegrityDialogResponse;
 
 /// Initialize the Play Integrity API, making the other functions available to
 /// call.
@@ -355,6 +371,20 @@ void IntegrityManager_destroy();
 /// @see IntegrityTokenResponse_destroy
 IntegrityErrorCode IntegrityManager_requestIntegrityToken(
     IntegrityTokenRequest* request, IntegrityTokenResponse** out_response);
+
+/// Initiates an asynchronous operation to show a dialog to the user.
+///
+/// Use IntegrityDialogResponse_getResponseCode() with the returned
+/// `out_response` object to poll for the final result of the operation.
+///
+/// @param request The IntegrityDialogRequest which contains all the information
+/// required to show the dialog.
+/// @param out_response An out parameter for receiving the result.
+/// @return INTEGRITY_NO_ERROR if the request started successfully,
+/// corresponding error if failed.
+/// @see IntegrityDialogResponse_destroy
+IntegrityErrorCode IntegrityManager_showDialog(
+    IntegrityDialogRequest* request, IntegrityDialogResponse** out_response);
 
 /// Gets the status of an ongoing IntegrityManager_requestIntegrityToken()
 /// asynchronous operation.
@@ -403,6 +433,34 @@ IntegrityErrorCode IntegrityTokenResponse_getStatus(
 /// @return A token which contains the response for the integrity related
 /// enquiries.
 const char* IntegrityTokenResponse_getToken(IntegrityTokenResponse* response);
+
+/// Checks if the error associated with a given IntegrityTokenResponse is
+/// remediable.
+///
+/// An error is considered remediable if the user can potentially fix the issue
+/// by taking action through a dialog shown by the Integrity API. This function
+/// helps determine if calling the IntegrityManager_showDialog() is appropriate.
+///
+/// The function's return value indicates the status of the check operation
+/// itself. The boolean result of whether the error is remediable is returned
+/// via the 'out_is_remediable' output parameter.
+///
+/// For more details on error remediation, please see the Play Integrity API
+/// documentation:
+/// https://developer.android.com/google/play/integrity/remediation
+///
+/// @param response The IntegrityTokenResponse to check. Must not be NULL.
+/// @param out_is_remediable Output parameter to receive the boolean result.
+///                          Must not be NULL. Set to true if the error is
+///                          remediable, false otherwise. This value is only
+///                          meaningful if the function returns
+///                          INTEGRITY_NO_ERROR.
+/// @return INTEGRITY_NO_ERROR if the check was performed successfully.
+///         An IntegrityErrorCode value indicating an error during the check
+///         itself (e.g., invalid arguments like NULL pointers).
+/// @see IntegrityTokenResponse_getStatus
+IntegrityErrorCode IntegrityTokenResponse_getIsRemediable(
+    IntegrityTokenResponse* response, bool* out_is_remediable);
 
 /// Creates a new IntegrityTokenRequest opaque struct.
 /// @param out_request An out parameter for receiving the result.
@@ -460,20 +518,30 @@ IntegrityErrorCode IntegrityTokenRequest_setCloudProjectNumber(
 /// for the supported types.
 /// @return A IntegrityErrorCode representing the result of the operation.
 /// @see IntegrityTokenResponse_getDialogResponseCode
+/// @deprecated Use IntegrityManager_showDialog() instead.
+[[deprecated(
+    "Deprecated in favor of IntegrityManager_showDialog(), which offers the "
+    "additional ability to show dialogs to fix certain errors encountered "
+    "during Integrity API requests.")]]
 IntegrityErrorCode IntegrityTokenResponse_showDialog(
     IntegrityTokenResponse* token_response, jobject android_activity,
     int type_code);
 
-/// Gets the status of an ongoing IntegrityToken_showDialog() asynchronous
-/// operation.
+/// Gets the response code for the dialog shown by
+/// IntegrityTokenResponse_showDialog.
 /// @param token_response The IntegrityTokenResponse for which to get status.
 /// @param out_response_code An out parameter for receiving the
 /// IntegrityDialogResponseCode. This is set if the call to
-/// IntegrityToken_showDialog was successful.
-/// @return INTEGRITY_NO_ERROR if IntegrityToken_showDialog was successful; any
-/// other value indicates an error that has occurred while requesting the dialog
-/// response code.
-IntegrityErrorCode IntegrityToken_getDialogResponseCode(
+/// IntegrityTokenResponse_showDialog was successful.
+/// @return INTEGRITY_NO_ERROR if IntegrityTokenResponse_showDialog was
+/// successful; any other value indicates an error that has occurred while
+/// showing the dialog or requesting the dialog response code.
+/// @deprecated Use IntegrityManager_showDialog() to show dialogs and
+/// IntegrityDialogResponse_getResponseCode() to get the response code instead.
+[[deprecated(
+    "Use IntegrityManager_showDialog() to show dialogs and "
+    "IntegrityDialogResponse_getResponseCode() to get the response code.")]]
+IntegrityErrorCode IntegrityTokenResponse_getDialogResponseCode(
     IntegrityTokenResponse* token_response,
     IntegrityDialogResponseCode* out_response_code);
 
@@ -484,6 +552,73 @@ void IntegrityTokenRequest_destroy(IntegrityTokenRequest* request);
 /// Releases the specified IntegrityTokenResponse and any references it holds.
 /// @param response The response to free.
 void IntegrityTokenResponse_destroy(IntegrityTokenResponse* response);
+
+/// Creates a new IntegrityDialogRequest opaque struct.
+/// @param out_request An out parameter for receiving the result.
+/// @return An IntegrityErrorCode, which if not INTEGRITY_NO_ERROR indicates
+/// that the out parameter shouldn't be used.
+/// @see IntegrityDialogRequest_destroy
+IntegrityErrorCode IntegrityDialogRequest_create(
+    IntegrityDialogRequest** out_request);
+
+/// Sets the Android Activity to show the dialog on.
+/// @param request The IntegrityDialogRequest for which to set the activity.
+/// @param android_activity The Android Activity to show the dialog on.
+/// @return An IntegrityErrorCode, which if not INTEGRITY_NO_ERROR indicates
+/// that this operation has failed.
+IntegrityErrorCode IntegrityDialogRequest_setActivity(
+    IntegrityDialogRequest* request, jobject android_activity);
+
+/// Sets the type of the dialog to show.
+/// @param request The IntegrityDialogRequest for which to set the type.
+/// @param type_code determines which Integrity Dialog type should be shown. See
+/// https://developer.android.com/google/play/integrity/reference/com/google/android/play/core/integrity/model/IntegrityDialogTypeCode
+/// for the supported types.
+/// @return An IntegrityErrorCode, which if not INTEGRITY_NO_ERROR indicates
+/// that this operation has failed.
+IntegrityErrorCode IntegrityDialogRequest_setTypeCode(
+    IntegrityDialogRequest* request, int type_code);
+
+/// Associates an IntegrityTokenResponse generated from a
+/// IntegrityManager_requestIntegrityToken() with an IntegrityDialogRequest.
+///
+/// This is required because a dialog can only be requested after an
+/// integrity token request has been made.
+///
+/// @param request The IntegrityDialogRequest for which to set the integrity
+/// response.
+/// @param token_response The IntegrityTokenResponse to associate with the
+/// dialog request.
+/// @return An IntegrityErrorCode, which if not INTEGRITY_NO_ERROR indicates
+/// that this operation has failed.
+IntegrityErrorCode IntegrityDialogRequest_setIntegrityTokenResponse(
+    IntegrityDialogRequest* request, IntegrityTokenResponse* token_response);
+
+/// Releases the specified IntegrityDialogRequest and any references it holds.
+/// @param request The request to free.
+void IntegrityDialogRequest_destroy(IntegrityDialogRequest* request);
+
+/// Retrieves the current status and result of an IntegrityManager_showDialog()
+/// operation.
+///
+/// This function can be used to poll for the completion of a call to
+/// IntegrityManager_showDialog(). The function does not make any JNI calls,
+/// hence can be called every frame.
+///
+/// @param response The IntegrityDialogResponse for which to get status.
+/// @param out_response_code An out parameter for receiving the
+/// IntegrityDialogResponseCode.
+/// @return INTEGRITY_NO_ERROR if the poll operation succeeded and the response
+/// code was retrieved successfully; any other value indicates an error, which
+/// could have occurred either while showing the dialog or while retrieving the
+/// response code.
+IntegrityErrorCode IntegrityDialogResponse_getResponseCode(
+    IntegrityDialogResponse* response,
+    IntegrityDialogResponseCode* out_response_code);
+
+/// Releases the specified IntegrityDialogResponse and any references it holds.
+/// @param response The response to free.
+void IntegrityDialogResponse_destroy(IntegrityDialogResponse* response);
 
 /// Creates a new PrepareIntegrityTokenRequest opaque struct.
 /// @param out_request An out parameter for receiving the result.
@@ -546,6 +681,23 @@ StandardIntegrityErrorCode StandardIntegrityManager_prepareIntegrityToken(
     PrepareIntegrityTokenRequest* request,
     StandardIntegrityTokenProvider** out_provider);
 
+/// Initiates an asynchronous operation to show a dialog to the user.
+///
+/// Use StandardIntegrityDialogResponse_getResponseCode() with the returned
+/// `out_response` object to poll for the final result of the operation.
+///
+/// @param request The StandardIntegrityDialogRequest which contains all the
+/// information required to show the dialog.
+/// @param out_response An out parameter for receiving the result of the dialog
+/// request. This is set if the call to StandardIntegrityManager_showDialog was
+/// successful.
+/// @return STANDARD_INTEGRITY_NO_ERROR if StandardIntegrityManager_showDialog
+/// was successful; any other value indicates an error that has occurred while
+/// requesting the dialog response code.
+StandardIntegrityErrorCode StandardIntegrityManager_showDialog(
+    StandardIntegrityDialogRequest* request,
+    StandardIntegrityDialogResponse** out_response);
+
 /// Frees up memory allocated for the Standard Integrity Manager. Does nothing
 /// if StandardIntegrityManager_init() hasn't been called.
 void StandardIntegrityManager_destroy();
@@ -598,9 +750,41 @@ void StandardIntegrityTokenRequest_destroy(
 /// @return STANDARD_INTEGRITY_NO_ERROR if the request is successful or in
 /// progress; any other value indicates an error that has occurred while
 /// requesting token provider.
+/// @see StandardIntegrityTokenProvider_getIsRemediable
 StandardIntegrityErrorCode StandardIntegrityTokenProvider_getStatus(
     StandardIntegrityTokenProvider* provider,
     IntegrityResponseStatus* out_status);
+
+/// Checks if an error that occurred during the
+/// StandardIntegrityManager_prepareIntegrityToken() operation is remediable.
+///
+/// An error is considered remediable if the user can potentially fix the
+/// underlying issue by taking action through a dialog shown by the Integrity
+/// API. This function helps determine if calling the
+/// StandardIntegrityManager_showDialog() is appropriate.
+///
+/// The function's return value indicates the status of the check operation
+/// itself. The boolean result of whether the error is remediable is returned
+/// via the 'out_is_remediable' output parameter.
+///
+/// For more details on error remediation, please see the Play Integrity API
+/// documentation:
+/// https://developer.android.com/google/play/integrity/remediation
+///
+/// @param provider The StandardIntegrityTokenProvider for which to check. Must
+/// not be NULL.
+/// @param out_is_remediable Output parameter to receive the boolean result.
+///                          Must not be NULL. Set to true if the error is
+///                          remediable, false otherwise. This value is only
+///                          meaningful if the function returns
+///                          STANDARD_INTEGRITY_NO_ERROR.
+/// @return STANDARD_INTEGRITY_NO_ERROR if the check was performed successfully.
+///         An IntegrityErrorCode value indicating an error during the check
+///         itself (e.g., invalid arguments like NULL pointers).
+/// @see StandardIntegrityTokenProvider_getStatus
+/// @see StandardIntegrityDialogRequest_setStandardIntegrityTokenProvider
+StandardIntegrityErrorCode StandardIntegrityTokenProvider_getIsRemediable(
+    StandardIntegrityTokenProvider* provider, bool* out_is_remediable);
 
 /// Asynchronously generates and returns a token for integrity-related
 /// enquiries. This must be called after
@@ -657,25 +841,174 @@ const char* StandardIntegrityToken_getToken(StandardIntegrityToken* token);
 /// @return A StandardIntegrityErrorCode representing the result of the
 /// operation.
 /// @see StandardIntegrityToken_getDialogResponseCode
+/// @deprecated Use StandardIntegrityManager_showDialog() instead.
+[[deprecated(
+    "Deprecated in favor of StandardIntegrityManager_showDialog(), which "
+    "offers the additional ability to show dialogs to fix certain errors "
+    "encountered during Integrity API requests.")]]
 StandardIntegrityErrorCode StandardIntegrityToken_showDialog(
     StandardIntegrityToken* token, jobject android_activity, int typeCode);
 
-/// Gets the status of an ongoing StandardIntegrityToken_showDialog()
-/// asynchronous operation.
+/// Gets the response code for the dialog shown by
+/// StandardIntegrityToken_showDialog.
 /// @param token The StandardIntegrityToken for which to get status.
 /// @param out_response_code An out parameter for receiving the
 /// IntegrityDialogResponseCode. This is set if the call to
 /// StandardIntegrityToken_showDialog was successful.
 /// @return STANDARD_INTEGRITY_NO_ERROR if StandardIntegrityToken_showDialog was
 /// successful; any other value indicates an error that has occurred while
-/// requesting the dialog response code.
+/// showing the dialog or requesting the dialog response code.
+/// @deprecated Use StandardIntegrityManager_showDialog() to show dialogs and
+/// StandardIntegrityDialogResponse_getResponseCode() to get the response code
+/// instead.
+[[deprecated(
+    "Use StandardIntegrityManager_showDialog() to show dialogs and "
+    "IntegrityDialogResponse_getResponseCode() to get the response code.")]]
 StandardIntegrityErrorCode StandardIntegrityToken_getDialogResponseCode(
     StandardIntegrityToken* token,
     IntegrityDialogResponseCode* out_response_code);
 
+/// Checks if the error associated with a given StandardIntegrityToken is
+/// remediable.
+///
+/// An error is considered remediable if the user can potentially fix the
+/// underlying issue by taking action through a dialog shown by the Integrity
+/// API. This function helps determine if calling the
+/// StandardIntegrityManager_showDialog() is appropriate.
+///
+/// The function's return value indicates the status of the check operation
+/// itself. The boolean result of whether the error is remediable is returned
+/// via the 'out_is_remediable' output parameter.
+///
+/// For more details on error remediation, please see the Play Integrity API
+/// documentation:
+/// https://developer.android.com/google/play/integrity/remediation
+///
+/// @param token The StandardIntegrityToken for which to check. Must not be
+/// NULL.
+/// @param out_is_remediable Output parameter to receive the boolean result.
+///                          Must not be NULL. Set to true if the error is
+///                          remediable, false otherwise. This value is only
+///                          meaningful if the function returns
+///                          STANDARD_INTEGRITY_NO_ERROR.
+/// @return STANDARD_INTEGRITY_NO_ERROR if the check was performed successfully.
+///         An IntegrityErrorCode value indicating an error during the check
+///         itself (e.g., invalid arguments like NULL pointers).
+/// @see StandardIntegrityToken_getStatus
+StandardIntegrityErrorCode StandardIntegrityToken_getIsRemediable(
+    StandardIntegrityToken* token, bool* out_is_remediable);
+
 /// Releases the specified StandardIntegrityToken and any references it holds.
 /// @param token A StandardIntegrityToken response to free.
 void StandardIntegrityToken_destroy(StandardIntegrityToken* token);
+
+/// Creates a new StandardIntegrityDialogRequest opaque struct.
+/// @param out_request An out parameter for receiving the result.
+/// @return STANDARD_INTEGRITY_NO_ERROR if initialized successfully; any other
+/// value indicates that an error has occurred and the out parameter shouldn't
+/// be used.
+/// @see StandardIntegrityDialogRequest_destroy
+StandardIntegrityErrorCode StandardIntegrityDialogRequest_create(
+    StandardIntegrityDialogRequest** out_request);
+
+/// Sets the Android Activity to show the dialog on.
+/// @param request The StandardIntegrityDialogRequest for which to set the
+/// activity.
+/// @param android_activity The Android Activity to show the dialog on.
+/// @return An StandardIntegrityErrorCode, which if not
+/// STANDARD_INTEGRITY_NO_ERROR indicates that this operation has failed.
+StandardIntegrityErrorCode StandardIntegrityDialogRequest_setActivity(
+    StandardIntegrityDialogRequest* request, jobject android_activity);
+
+/// Sets the type of the dialog to show.
+/// @param request The StandardIntegrityDialogRequest for which to set the type.
+/// @param type_code determines which Integrity Dialog type should be shown. See
+/// https://developer.android.com/google/play/integrity/reference/com/google/android/play/core/integrity/model/IntegrityDialogTypeCode
+/// for the supported types.
+/// @return An StandardIntegrityErrorCode, which if not
+/// STANDARD_INTEGRITY_NO_ERROR indicates that this operation has failed.
+StandardIntegrityErrorCode StandardIntegrityDialogRequest_setTypeCode(
+    StandardIntegrityDialogRequest* request, int type_code);
+
+/// Associates a StandardIntegrityToken response from a
+/// StandardIntegrityTokenProvider_request() with a
+/// StandardIntegrityDialogRequest.
+///
+/// Note that calling this method automatically unsets any previous
+/// StandardIntegrityTokenProvider that may have been attached to the request
+/// via StandardIntegrityDialogRequest_setStandardIntegrityTokenProvider(). This
+/// is because an integrity dialog request can only be associated with one
+/// type of underlying integrity issue.
+///
+/// @param request The IntegrityDialogRequest for which to set the integrity
+/// response.
+/// @param token The StandardIntegrityToken to associate with the dialog
+/// request.
+/// @return An StandardIntegrityErrorCode, which if not
+/// STANDARD_INTEGRITY_NO_ERROR indicates that this operation has failed.
+StandardIntegrityErrorCode
+StandardIntegrityDialogRequest_setStandardIntegrityToken(
+    StandardIntegrityDialogRequest* request, StandardIntegrityToken* token);
+
+/// Associates a StandardIntegrityTokenProvider response from a
+/// StandardIntegrityManager_prepareIntegrityToken() call with a
+/// StandardIntegrityDialogRequest. This is typically used when constructing a
+/// dialog request to resolve certain errors that may occur during the
+/// StandardIntegrityManager_prepareIntegrityToken() call.
+///
+/// For more details on error remediation, please see the Play Integrity API
+/// documentation:
+/// https://developer.android.com/google/play/integrity/remediation
+///
+/// Note that calling this method automatically unsets any previous
+/// StandardIntegrityToken that may have been attached to the request via
+/// StandardIntegrityDialogRequest_setStandardIntegrityToken(). This is because
+/// an integrity dialog request can only be associated with one type of
+/// underlying integrity issue.
+///
+/// @param request The IntegrityDialogRequest for which to set the integrity
+/// response.
+/// @param provider The StandardIntegrityTokenProvider to associate with the
+/// dialog request.
+/// @return An StandardIntegrityErrorCode, which if not
+/// STANDARD_INTEGRITY_NO_ERROR indicates that this operation has failed.
+/// @see StandardIntegrityTokenProvider_getIsRemediable
+StandardIntegrityErrorCode
+StandardIntegrityDialogRequest_setStandardIntegrityTokenProvider(
+    StandardIntegrityDialogRequest* request,
+    StandardIntegrityTokenProvider* provider);
+
+/// Releases the specified StandardIntegrityDialogRequest and any references it
+/// holds.
+/// @param request The request to free.
+void StandardIntegrityDialogRequest_destroy(
+    StandardIntegrityDialogRequest* request);
+
+/// Retrieves the current status and result of a
+/// StandardIntegrityManager_showDialog() operation.
+///
+/// This function is used to poll the result of an asynchronous dialog request
+/// initiated by StandardIntegrityManager_showDialog(). It does not perform any
+/// JNI calls, hence it is safe and efficient to call every frame.
+///
+/// @param response The response object returned by
+/// StandardIntegrityManager_showDialog().
+/// @param out_response_code An output parameter for receiving the
+/// IntegrityDialogResponseCode.
+/// @return STANDARD_INTEGRITY_NO_ERROR if the poll operation succeeded and the
+/// response code was retrieved successfully; any other value indicates an
+/// error, which could have occurred either while showing the dialog or while
+/// retrieving the response code.
+/// @see StandardIntegrityDialogResponse_destroy
+StandardIntegrityErrorCode StandardIntegrityDialogResponse_getResponseCode(
+    StandardIntegrityDialogResponse* response,
+    IntegrityDialogResponseCode* out_response_code);
+
+/// Releases the specified StandardIntegrityDialogResponse and any references it
+/// holds.
+/// @param response The response to free.
+void StandardIntegrityDialogResponse_destroy(
+    StandardIntegrityDialogResponse* response);
 
 /// @}
 

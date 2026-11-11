@@ -10,12 +10,12 @@
 #define PLAY_VERSION_H_
 
 #define PLAYCORE_VERSION_MAJOR 1
-#define PLAYCORE_VERSION_MINOR 15
-#define PLAYCORE_VERSION_PATCH 1
+#define PLAYCORE_VERSION_MINOR 16
+#define PLAYCORE_VERSION_PATCH 0
 
-#define PLAYCORE_VERSION_STRING "1.15.1"
+#define PLAYCORE_VERSION_STRING "1.16.0"
 
 // A single number combining the major, minor, and patch version subcomponents.
-#define PLAYCORE_VERSION_CODE 11501
+#define PLAYCORE_VERSION_CODE 11600
 
 #endif  // PLAY_VERSION_H_

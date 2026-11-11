@@ -20,7 +20,7 @@ public class PlayInAppUpdates : ModuleRules
 {
 	public PlayInAppUpdates(ReadOnlyTargetRules Target) : base(Target)
 	{
-		CppStandard = CppStandardVersion.Cpp17;
+		CppStandard = CppStandardVersion.Default;
 
 		PublicIncludePathModuleNames.AddRange(
 			new string[] { "Launch" }

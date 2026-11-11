@@ -73,10 +73,10 @@ void UStandardIntegrityTokenProvider::Request(
 
 	ClearPendingRequest();
 	StandardIntegrityTokenRequest_create(&NativeStandardRequest);
-	if (Request.RequestHash.IsEmpty())
+	if (!Request.RequestHash.IsEmpty())
 	{
 		StandardIntegrityTokenRequest_setRequestHash(
-			NativeStandardRequest, TCHAR_TO_ANSI(*Request.RequestHash));
+			NativeStandardRequest, TCHAR_TO_UTF8(*Request.RequestHash));
 	}
 
 	StandardIntegrityErrorCode ErrorCode =
